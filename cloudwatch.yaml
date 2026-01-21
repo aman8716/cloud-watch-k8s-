@@ -1,0 +1,65 @@
+# Namespace
+apiVersion: 
+kind: Namespace
+metadata:
+  name: amazon-cloudwatch
+---
+# ServiceAccount (IAM role attached)
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cloudwatch-agent
+  namespace: amazon-cloudwatch
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::<ACCOUNT_ID>:role/EKSCloudWatchAgentRole
+---
+# ConfigMap (log configuration)
+apiVersion: 
+kind: ConfigMap
+metadata:
+  name: cwagentconfig
+  namespace: amazon-cloudwatch
+data:
+  cwagentconfig.json: |
+    {
+      "logs": {
+        "logs_collected": {
+          "kubernetes": {
+            "cluster_name": "<CLUSTER_NAME>",
+            "collect_container_logs": true
+          }
+        },
+        "force_flush_interval": 5
+      }
+    }
+---
+# DaemonSet (reads logs from existing pods)
+apiVersion: 
+kind: DaemonSet
+metadata:
+  name: cloudwatch-agent
+  namespace: amazon-cloudwatch
+spec:
+  selector:
+    matchLabels:
+      name: cloudwatch-agent
+  template:
+    metadata:
+      labels:
+        name: cloudwatch-agent
+    spec:
+      serviceAccountName: cloudwatch-agent
+      containers:
+        - name: cloudwatch-agent
+          image: amazon/cloudwatch-agent:latest
+          resources:
+            limits:
+              cpu: 
+              memory: 
+          volumeMounts:
+            - name: cwagentconfig
+              mountPath: /etc/cwagentconfig
+      volumes:
+        - name: cwagentconfig
+          configMap:
+            name: cwagentconfig
